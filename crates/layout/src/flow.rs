@@ -185,6 +185,8 @@ struct Flow<'a> {
     /// The space before it at the top of the piece being placed (a paragraph starting with a page
     /// break has it on the new page): late floats there are positioned from above it.
     space_here: f32,
+    /// Whether it is the last block of the document's body.
+    last_in_body: bool,
 }
 
 impl<'a> Flow<'a> {
@@ -200,7 +202,9 @@ impl<'a> Flow<'a> {
         let eq_start = ctx.eq_count;
         let (float_rects, pl, rel, late) =
             anchor_floats(ctx, pb, FloatAnchor { p, block, y0: guess, before: space_before, excl_mark, label: &label, place: true }, &[]);
+        let last_in_body = block + 1 == ctx.doc.body.len();
         Flow {
+            last_in_body,
             p,
             block,
             body_top,
@@ -484,8 +488,12 @@ impl<'a> Flow<'a> {
     /// text doesn't fit it goes to the next page, blank page and all.
     fn stays_at_bottom(&self, pb: &PageBuilder, l: &para::Line) -> bool {
         let p = self.p;
-        let mark_only_after =
-            l.end == LineEnd::PageBreak && self.pl.lines.get(self.l0 + 1..).is_some_and(|rest| rest.iter().all(|m| only_markers(p, m.start..m.stop)));
+        // Not the document's last paragraph: Word keeps that one at the bottom of a full page and
+        // ends the document on the one blank page after it, not two (a 9-page CV ending in a
+        // table, an empty paragraph and a page break stays 9 pages in Word).
+        let mark_only_after = l.end == LineEnd::PageBreak
+            && !self.last_in_body
+            && self.pl.lines.get(self.l0 + 1..).is_some_and(|rest| rest.iter().all(|m| only_markers(p, m.start..m.stop)));
         let only_break = matches!(l.end, LineEnd::PageBreak | LineEnd::ColumnBreak)
             && !mark_only_after
             && p.text

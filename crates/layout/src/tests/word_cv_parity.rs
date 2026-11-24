@@ -310,3 +310,27 @@ fn a_fixed_full_width_table_past_100_percent_takes_its_shares_of_its_own_width()
     let share = (right - left) / 468.0;
     assert!((share - 0.34).abs() < 0.01, "the sidebar is {share} of the table, not 0.34");
 }
+
+#[test]
+fn a_page_break_closing_the_document_stays_on_the_full_page() {
+    // A 9-page CV ends in a table, an empty paragraph and a paragraph of only a page break that
+    // doesn't fit under the table. Word keeps that last paragraph at the bottom of the full page
+    // and ends on one blank page (9 pages); moved like a page break with text after it, it made
+    // two (10 pages). With a paragraph after it, the break still moves.
+    use wordcraft_doc::props::LineSpacing;
+    let chr = CharProps { font: Some("Source Sans 3".into()), size: Some(12.0), ..Default::default() };
+    let doc = |tail: &[&str]| {
+        let para = |text: &str| {
+            let mut p = Paragraph::with_text(text, chr.clone());
+            p.mark = chr.clone();
+            p.props = ParaProps { line_spacing: Some(LineSpacing::Exactly(24.0)), space_before: Some(0.0), space_after: Some(0.0), ..Default::default() };
+            para_block(p)
+        };
+        let mut d = Document::new();
+        d.body = (0..20).map(|i| para(&format!("Line {i}"))).chain(tail.iter().map(|t| para(t))).collect();
+        d.last_section.margin_bottom = d.last_section.page_h - d.last_section.margin_top - 20.0 * 24.0 - 10.0;
+        d
+    };
+    assert_eq!(lay(&doc(&["\u{000C}"])).pages.len(), 2, "the document's last paragraph");
+    assert_eq!(lay(&doc(&["\u{000C}", "After"])).pages.len(), 3, "a paragraph after it");
+}
