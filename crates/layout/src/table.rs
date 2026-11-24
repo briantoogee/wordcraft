@@ -843,18 +843,24 @@ fn finish_table_rows(ctx: &mut Ctx, input: TableRows<'_>) -> TableLayout {
             // close the way Word draws them instead of leaving a notch at thick borders.
             let half = |o: Option<Border>| o.filter(Border::is_visible).map_or(0.0, |e| crate::display::rule_width(&e) / 2.0);
             let (hx0, hx1) = (x0 - half(b.left), x1 + half(b.right));
+            // A side without a width (`w:sz="0"`, or no `w:sz`) takes no room but is still drawn,
+            // at Word's thinnest line (a 9000-twip details table with plain `single` borders).
+            let drawn = |o: Option<Border>| {
+                o.filter(|e| e.style != wordcraft_doc::props::BorderStyle::None && e.width.is_finite() && e.width >= 0.0)
+                    .map(|e| Border { width: e.width.max(THINNEST_RULE), ..e })
+            };
             let top_vis = c.vmerge != VMerge::Continue;
-            if top_vis && let Some(e) = b.top.filter(Border::is_visible) {
+            if top_vis && let Some(e) = drawn(b.top) {
                 items.push(Placed::Rule { x0: hx0, y0, x1: hx1, y1: y0, border: e });
             }
             let last_of_merge = c.vmerge == VMerge::None || !cont.get(ri + 1).is_some_and(|v| v.contains(&c.g));
-            if last_of_merge && let Some(e) = b.bottom.filter(Border::is_visible) {
+            if last_of_merge && let Some(e) = drawn(b.bottom) {
                 items.push(Placed::Rule { x0: hx0, y0: y1, x1: hx1, y1, border: e });
             }
-            if let Some(e) = b.left.filter(Border::is_visible) {
+            if let Some(e) = drawn(b.left) {
                 items.push(Placed::Rule { x0, y0, x1: x0, y1, border: e });
             }
-            if let Some(e) = b.right.filter(Border::is_visible) {
+            if let Some(e) = drawn(b.right) {
                 items.push(Placed::Rule { x0: x1, y0, x1, y1, border: e });
             }
             items.push(Placed::Cell {
@@ -1803,3 +1809,7 @@ mod width_tests {
         assert_eq!(grid, [30.0, 40.0, 50.0]);
     }
 }
+
+/// The thinnest line a table border is drawn at, an eighth of a point: Word draws `w:sz="0"`, and
+/// a border without `w:sz`, at it, giving it no room (craft-libs `Border::THINNEST`).
+const THINNEST_RULE: f32 = 0.125;

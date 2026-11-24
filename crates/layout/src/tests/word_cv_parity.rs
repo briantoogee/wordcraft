@@ -340,3 +340,21 @@ fn a_page_break_closing_the_document_stays_on_the_full_page() {
     assert_eq!(lay(&doc(&["\u{000C}"])).pages.len(), 2, "the document's last paragraph");
     assert_eq!(lay(&doc(&["\u{000C}", "After"])).pages.len(), 3, "a paragraph after it");
 }
+
+#[test]
+fn a_table_border_without_a_width_is_drawn_at_the_thinnest_line() {
+    // oneMedical's details table sets `single` borders with no `w:sz`. They take no room (read as
+    // width 0, as Word gives them none) but Word draws them, at its thinnest line; they were not
+    // drawn at all, so the table lost its grid.
+    crate::test_fonts();
+    let mut d = Document::from_text("before\nafter");
+    let mut t = Table::new(2, 2, 468.0);
+    let line = Some(wordcraft_doc::props::Border::single(0.0));
+    t.props.borders =
+        Some(wordcraft_doc::props::Borders { top: line, left: line, bottom: line, right: line, between: line, inside_v: line });
+    d.insert_block(StoryRef::Body, &Path::top(1), wordcraft_doc::Block::Table(t)).unwrap();
+    let l = lay(&d);
+    let widths: Vec<f32> = l.pages[0].items.iter().filter_map(|i| if let Placed::Rule { border, .. } = i { Some(border.width) } else { None }).collect();
+    assert!(widths.len() >= 12, "rules drawn: {widths:?}");
+    assert!(widths.iter().all(|w| (*w - 0.125).abs() < 1e-6), "{widths:?}");
+}
