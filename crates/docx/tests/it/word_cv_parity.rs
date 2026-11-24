@@ -1,7 +1,6 @@
 //! Reading rules measured against Word for Mac's PDFs of recruitment CV templates. Fixtures are
 //! hand-written packages; no file produced by Word is used.
 
-use std::io::Write;
 
 use wordcraft_doc::props::CharProps;
 
@@ -17,12 +16,11 @@ fn docx(body: &str, styles: Option<&str>) -> Vec<u8> {
         parts.push(("word/_rels/document.xml.rels", rels.into()));
         parts.push(("word/styles.xml", format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{W}">{s}</w:styles>"#)));
     }
-    let mut zw = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut zw = craft_zip::Writer::new();
     for (name, body) in parts {
-        zw.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
-        zw.write_all(body.as_bytes()).unwrap();
+        zw.add(name, body.as_bytes(), craft_zip::Compression::Deflated).unwrap();
     }
-    zw.finish().unwrap().into_inner()
+    zw.finish().unwrap()
 }
 
 /// Word keeps a paragraph border's space in five bits: up to 31 pt as given, more as the
