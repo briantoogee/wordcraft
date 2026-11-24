@@ -1650,10 +1650,16 @@ fn apply_pct_widths(t: &Table, grid: &mut [f32], avail: f32) {
         grid.copy_from_slice(&shares);
         return;
     }
+    // A grid in the same proportions as the percentages was written from them: it is kept and
+    // scaled to the table, as Word lays it out (zenitech: a 34/68-twip grid under cells asking
+    // 34% and 68% of a 100% table gives 33.3/66.7, its main column's lines as in Word).
+    let grid_sum: f32 = grid.iter().sum();
+    if grid_sum > 0.0 && grid.iter().zip(&pcts).all(|(g, p)| (g / grid_sum - p / sum).abs() <= 0.002) {
+        return;
+    }
     // The floor is in points of the table as laid out, so the shares are taken of the table's own
-    // width when it has one and brought back to the grid's scale: a fixed 100% table whose grid
-    // is 34/68 twips under cells asking 34%/68% lays out 34/66 in Word, where a 2 pt floor taken
-    // of the 5 pt grid would make it about half and half.
+    // width when it has one and brought back to the grid's scale: a 2 pt floor taken of a grid
+    // only a few points wide would make the columns about half and half.
     let real = match (t.props.width_pct, t.props.width) {
         (Some(p), _) if p > 0.0 => avail * (p / 100.0).min(MAX_WIDTH_SHARE),
         (_, Some(w)) if w > 0.0 => w,

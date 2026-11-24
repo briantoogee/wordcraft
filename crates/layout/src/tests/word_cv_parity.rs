@@ -288,27 +288,33 @@ fn cell_widths_adding_up_to_the_table_width_replace_a_stale_grid() {
 }
 
 #[test]
-fn a_fixed_full_width_table_past_100_percent_takes_its_shares_of_its_own_width() {
+fn a_fixed_full_width_table_past_100_percent_keeps_a_matching_grid_and_a_real_floor() {
     // A two-column sidebar CV: a fixed table 100% wide whose grid is 34/68 twips (1.7/3.4 pt)
-    // under cells asking 34% and 68%. Word lays the sidebar out at 34% of the text width and the
-    // other column at what is left; the 2 pt floor a fixed table keeps per column must not be
-    // taken of the tiny grid, or the sidebar comes out about half the table.
-    let mut t = Table::new(1, 2, 468.0);
-    t.grid = vec![1.7, 3.4];
-    t.props.fixed = true;
-    t.props.width_pct = Some(100.0);
-    for (cell, p) in t.rows[0].cells.iter_mut().zip([34.0, 68.0]) {
-        cell.props.width = None;
-        cell.props.width_pct = Some(p);
-        cell.blocks = vec![wordcraft_doc::para_block(Paragraph::with_text("A", Default::default()))];
-    }
-    let mut d = Document::from_text("After");
-    d.insert_block(StoryRef::Body, &Path::top(0), wordcraft_doc::Block::Table(t)).unwrap();
-    let l = lay(&d);
-    let [(left, _, _)] = para_at(&l, &[0, 0, 0, 0])[..] else { panic!("first cell missing") };
-    let [(right, _, _)] = para_at(&l, &[0, 0, 1, 0])[..] else { panic!("second cell missing") };
-    let share = (right - left) / 468.0;
-    assert!((share - 0.34).abs() < 0.01, "the sidebar is {share} of the table, not 0.34");
+    // under cells asking 34% and 68%. Word keeps the grid's proportions (33.3/66.7: the main
+    // column's lines break as in Word). A tiny grid in other proportions takes the shares past
+    // 100% left to right (34/66), with the 2 pt floor of a fixed table's column measured in the
+    // table's width, not the grid's few points (that made the sidebar about half the table).
+    let sidebar = |grid: [f32; 2]| {
+        let mut t = Table::new(1, 2, 468.0);
+        t.grid = grid.to_vec();
+        t.props.fixed = true;
+        t.props.width_pct = Some(100.0);
+        for (cell, p) in t.rows[0].cells.iter_mut().zip([34.0, 68.0]) {
+            cell.props.width = None;
+            cell.props.width_pct = Some(p);
+            cell.blocks = vec![wordcraft_doc::para_block(Paragraph::with_text("A", Default::default()))];
+        }
+        let mut d = Document::from_text("After");
+        d.insert_block(StoryRef::Body, &Path::top(0), wordcraft_doc::Block::Table(t)).unwrap();
+        let l = lay(&d);
+        let [(left, _, _)] = para_at(&l, &[0, 0, 0, 0])[..] else { panic!("first cell missing") };
+        let [(right, _, _)] = para_at(&l, &[0, 0, 1, 0])[..] else { panic!("second cell missing") };
+        (right - left) / 468.0
+    };
+    let kept = sidebar([1.7, 3.4]);
+    assert!((kept - 34.0 / 102.0).abs() < 0.005, "a matching grid: the sidebar is {kept} of the table");
+    let shared = sidebar([1.0, 4.1]);
+    assert!((shared - 0.34).abs() < 0.005, "another grid: the sidebar is {shared} of the table, not 0.34");
 }
 
 #[test]
