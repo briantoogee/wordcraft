@@ -1650,10 +1650,21 @@ fn apply_pct_widths(t: &Table, grid: &mut [f32], avail: f32) {
         grid.copy_from_slice(&shares);
         return;
     }
+    // The floor is in points of the table as laid out, so the shares are taken of the table's own
+    // width when it has one and brought back to the grid's scale: a fixed 100% table whose grid
+    // is 34/68 twips under cells asking 34%/68% lays out 34/66 in Word, where a 2 pt floor taken
+    // of the 5 pt grid would make it about half and half.
+    let real = match (t.props.width_pct, t.props.width) {
+        (Some(p), _) if p > 0.0 => avail * (p / 100.0).min(MAX_WIDTH_SHARE),
+        (_, Some(w)) if w > 0.0 => w,
+        _ => total,
+    };
+    let real = if real.is_finite() && real > 0.0 { real } else { total };
     // A grid too narrow for the floor in every column shares its width out instead, so the table
     // keeps it.
-    let floor = if t.props.fixed { FIXED_PCT_MIN_COLUMN.min(total / pcts.len() as f32) } else { 0.0 };
-    grid.copy_from_slice(&overfull_shares(&pcts, total, floor));
+    let floor = if t.props.fixed { FIXED_PCT_MIN_COLUMN.min(real / pcts.len() as f32) } else { 0.0 };
+    let shares = overfull_shares(&pcts, real, floor);
+    grid.iter_mut().zip(shares).for_each(|(g, w)| *g = w * (total / real));
 }
 
 /// Over 100%, as Word lays it out: the columns take their shares left to right until the table's
