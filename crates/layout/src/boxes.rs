@@ -204,6 +204,13 @@ fn legacy_reach_of(float: &wordcraft_doc::para::Float, r: Rect) -> Option<(f32, 
     (float.wrap == Wrap::TopAndBottom).then_some((bounds.y, bounds.bottom() + below))
 }
 
+/// Whether a legacy header's own floating object wrapped `wrap` leaves the header's text where it
+/// is (Top and bottom and Square; Tight and Through too when `contours`, mode 14), adding at
+/// most its reach ([`legacy_reach_of`]) to the header's height.
+fn keeps_legacy_header_text(legacy_header: bool, contours: bool, wrap: Wrap) -> bool {
+    (legacy_header && matches!(wrap, Wrap::TopAndBottom | Wrap::Square)) || (contours && matches!(wrap, Wrap::Tight | Wrap::Through))
+}
+
 /// The bottom of the lowest top and bottom object (`reach`) that starts above `text_bottom`, the
 /// end of the header's text with the space after its last paragraph (Word counts an object
 /// starting in it). Word also counts one starting a little further down (about 25 pt below one
@@ -351,9 +358,7 @@ pub(crate) fn layout_box(ctx: &mut Ctx, input: BoxInput<'_>) -> BoxLayout {
                     {
                         r.x = keep_in_cell(r.x, r.w, left, right);
                     }
-                    if (legacy_header && matches!(float.wrap, Wrap::TopAndBottom | Wrap::Square))
-                        || (legacy_header_contours && matches!(float.wrap, Wrap::Tight | Wrap::Through))
-                    {
+                    if keeps_legacy_header_text(legacy_header, legacy_header_contours, float.wrap) {
                         // These objects do not reflow the legacy header's own text in Word.
                         legacy_reach.extend(legacy_reach_of(float, r));
                     } else {

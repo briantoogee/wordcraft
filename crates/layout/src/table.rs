@@ -1759,6 +1759,10 @@ fn autofit(grid: &mut [f32], content: &[(f32, f32)], t: &Table, avail: f32) {
     }
 }
 
+/// The thinnest line a table border is drawn at, an eighth of a point: Word draws `w:sz="0"`, and
+/// a border without `w:sz`, at it, giving it no room (craft-libs `Border::THINNEST`).
+const THINNEST_RULE: f32 = 0.125;
+
 #[cfg(test)]
 mod width_tests {
     use super::*;
@@ -1809,7 +1813,3 @@ mod width_tests {
         assert_eq!(grid, [30.0, 40.0, 50.0]);
     }
 }
-
-/// The thinnest line a table border is drawn at, an eighth of a point: Word draws `w:sz="0"`, and
-/// a border without `w:sz`, at it, giving it no room (craft-libs `Border::THINNEST`).
-const THINNEST_RULE: f32 = 0.125;

@@ -1,7 +1,6 @@
 //! Reading rules measured against Word for Mac's PDFs of recruitment CV templates. Fixtures are
 //! hand-written packages; no file produced by Word is used.
 
-
 use wordcraft_doc::props::CharProps;
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";

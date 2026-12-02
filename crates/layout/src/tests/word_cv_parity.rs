@@ -329,7 +329,8 @@ fn a_page_break_closing_the_document_stays_on_the_full_page() {
         let para = |text: &str| {
             let mut p = Paragraph::with_text(text, chr.clone());
             p.mark = chr.clone();
-            p.props = ParaProps { line_spacing: Some(LineSpacing::Exactly(24.0)), space_before: Some(0.0), space_after: Some(0.0), ..Default::default() };
+            p.props =
+                ParaProps { line_spacing: Some(LineSpacing::Exactly(24.0)), space_before: Some(0.0), space_after: Some(0.0), ..Default::default() };
             para_block(p)
         };
         let mut d = Document::new();
@@ -350,11 +351,11 @@ fn a_table_border_without_a_width_is_drawn_at_the_thinnest_line() {
     let mut d = Document::from_text("before\nafter");
     let mut t = Table::new(2, 2, 468.0);
     let line = Some(wordcraft_doc::props::Border::single(0.0));
-    t.props.borders =
-        Some(wordcraft_doc::props::Borders { top: line, left: line, bottom: line, right: line, between: line, inside_v: line });
+    t.props.borders = Some(wordcraft_doc::props::Borders { top: line, left: line, bottom: line, right: line, between: line, inside_v: line });
     d.insert_block(StoryRef::Body, &Path::top(1), wordcraft_doc::Block::Table(t)).unwrap();
     let l = lay(&d);
-    let widths: Vec<f32> = l.pages[0].items.iter().filter_map(|i| if let Placed::Rule { border, .. } = i { Some(border.width) } else { None }).collect();
+    let widths: Vec<f32> =
+        l.pages[0].items.iter().filter_map(|i| if let Placed::Rule { border, .. } = i { Some(border.width) } else { None }).collect();
     assert!(widths.len() >= 12, "rules drawn: {widths:?}");
     assert!(widths.iter().all(|w| (*w - 0.125).abs() < 1e-6), "{widths:?}");
 }
