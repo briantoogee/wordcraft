@@ -18,6 +18,9 @@
 //! no paragraph of the three-paragraph header moves. A 60 pt logo with Square, Tight or Through
 //! wrap leaves three short header paragraphs in place at mode 14. At mode 15 each line shifts
 //! right of the logo. Footers (which differ) and header table cells are outside this test.
+//! A top and bottom object wholly beside the text (in a margin) adds nothing: Word lays out a
+//! Word 97-2003 CV with a page-tall rule down the left margin from its header on 2 pages, which
+//! it couldn't if the rule made the header reach the bottom of the page.
 
 use super::{lay, rect_shape};
 use crate::{DocLayout, Placed, StoryRef};
@@ -220,4 +223,48 @@ fn mode_11_header_text_stays_beside_its_own_top_and_bottom_object_like_mode_14()
         assert!((body_top(l) - body_top(&m14)).abs() < 0.5, "body at {}, {} at mode 14", body_top(l), body_top(&m14));
     }
     assert!(header_line_top(&m15) > header_line_top(&m11) + 5.0, "mode 15 line at {}, mode 11 at {}", header_line_top(&m15), header_line_top(&m11));
+}
+
+/// A Letter page whose header holds one small line with a page-tall rule anchored to it, set
+/// `x` from the column's left (a negative `x` puts it in the left margin), top and bottom
+/// wrapping, and a body of `paras` paragraphs; laid out as `mode` says.
+fn ruled_page(mode: u32, x: Option<f32>, paras: usize) -> DocLayout {
+    crate::test_fonts();
+    let mut d = Document::from_text(&vec!["Body text."; paras].join("\n"));
+    d.settings.compat_mode = mode;
+    d.last_section.header = 36.0;
+    d.last_section.margin_top = 50.4;
+    d.last_section.margin_bottom = 7.2;
+    let mut p = Paragraph::with_text("", Default::default());
+    p.props = ParaProps { space_before: Some(0.0), space_after: Some(0.0), ..Default::default() };
+    if let Some(x) = x {
+        let float = Float { wrap: Wrap::TopAndBottom, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, x, y: -8.8, dist: 9.0, ..Default::default() };
+        p.insert_object(0, rect_shape(0.0, 741.6, float), &Default::default()).unwrap();
+    }
+    let id = d.add_part(PartKind::Header, vec![para_block(p)]);
+    d.last_section.headers.default = Some(id);
+    lay(&d)
+}
+
+#[test]
+fn a_top_and_bottom_rule_beside_the_text_leaves_the_body_where_it_is() {
+    // A Word 97-2003 CV draws a border down the left margin from its header: a zero-width line
+    // nearly as tall as the page, anchored to the header's paragraph, top and bottom wrapping
+    // and the default 0.125" at its sides. Beside the text (its area ends left of the column) it
+    // takes nothing from the text's width, so it makes the header no taller: the body starts
+    // where it would without it and 40 paragraphs take the pages they take without it, not one or
+    // two lines a page.
+    // The same rule moved over the text still puts the body below it.
+    for mode in [11, 14] {
+        let (plain, beside) = (ruled_page(mode, None, 40), ruled_page(mode, Some(-17.0), 40));
+        assert!(
+            (body_top(&beside) - body_top(&plain)).abs() < 0.5,
+            "mode {mode}: body at {}, {} without the rule",
+            body_top(&beside),
+            body_top(&plain)
+        );
+        assert_eq!(beside.pages.len(), plain.pages.len(), "mode {mode}");
+        let over = ruled_page(mode, Some(30.0), 1);
+        assert!(body_top(&over) > 700.0, "mode {mode}: body at {} with the rule over the text", body_top(&over));
+    }
 }

@@ -195,13 +195,18 @@ fn is_legacy_header(ctx: &Ctx, story: StoryRef) -> bool {
         && matches!(story, StoryRef::Part(id) if ctx.doc.parts.get(&id).is_some_and(|p| p.kind == wordcraft_doc::PartKind::Header))
 }
 
-/// Where a top and bottom object at `r` starts and ends for such a header.
-/// The distance below it counts (Word: 14.4 pt more for 14.4 pt); the one above neither moves it
-/// nor makes the header taller.
-fn legacy_reach_of(float: &wordcraft_doc::para::Float, r: Rect) -> Option<(f32, f32)> {
-    let below = if float.dist_bottom.is_finite() { float.dist_bottom.clamp(0.0, 1584.0) } else { 0.0 };
+/// Where a top and bottom object at `r` starts and ends for such a header, whose text is `width`
+/// wide. The distance below it counts (Word: 14.4 pt more for 14.4 pt); the one above neither
+/// moves it nor makes the header taller. An object beside the text, its area (with the distances
+/// at its sides) wholly in a margin, takes nothing from the text's width and adds nothing, as no
+/// line wraps around it there: a page-tall rule drawn down the margin from the header would
+/// otherwise push the body below it on every page.
+fn legacy_reach_of(float: &wordcraft_doc::para::Float, r: Rect, width: f32) -> Option<(f32, f32)> {
+    let d = |v: f32| if v.is_finite() { v.clamp(0.0, 1584.0) } else { 0.0 };
+    let (side, below) = (d(float.dist), d(float.dist_bottom));
     let bounds = float.spin().bounds(r);
-    (float.wrap == Wrap::TopAndBottom).then_some((bounds.y, bounds.bottom() + below))
+    let beside = bounds.right() + side <= 0.0 || bounds.x - side >= width;
+    (float.wrap == Wrap::TopAndBottom && !beside).then_some((bounds.y, bounds.bottom() + below))
 }
 
 /// Whether a legacy header's own floating object wrapped `wrap` leaves the header's text where it
@@ -360,7 +365,7 @@ pub(crate) fn layout_box(ctx: &mut Ctx, input: BoxInput<'_>) -> BoxLayout {
                     }
                     if keeps_legacy_header_text(legacy_header, legacy_header_contours, float.wrap) {
                         // These objects do not reflow the legacy header's own text in Word.
-                        legacy_reach.extend(legacy_reach_of(float, r));
+                        legacy_reach.extend(legacy_reach_of(float, r, width));
                     } else {
                         let outline = ctx.wrap_outline(o);
                         excl.extend(wrap_area(r, float, outline.as_deref().map(Vec::as_slice)));
