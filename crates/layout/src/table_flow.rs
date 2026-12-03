@@ -1,6 +1,6 @@
 use super::boxes::{BoxInput, clear_of_float_tables, layout_box};
 use super::ctx::{Ctx, with_pct_base};
-use super::floats::{WrapArea, align_in, body_wraps};
+use super::floats::{WrapArea, align_in};
 use super::flow::again;
 use super::headers::{header_items_cap, header_table_areas, placed_cost};
 use super::notes::table_notes;
@@ -201,7 +201,7 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
         pb.y += s.min(MAX_TABLE_SPACE);
     }
     // A table in the text flow starts below the floating objects in its way.
-    below_floats(ctx, pb, pb.col_x() + tl.x, pb.col_x() + tl.x + tl.width);
+    below_floats(pb, pb.col_x() + tl.x, pb.col_x() + tl.x + tl.width);
     let header_rows: Vec<usize> = (0..t.rows.len()).take_while(|r| t.rows.get(*r).is_some_and(|row| row.props.header)).collect();
     // What one more repeat of the header rows costs (see `MAX_HEADER_ITEMS`; the items repeated
     // so far are counted in the whole layout).
@@ -460,10 +460,14 @@ fn float_table_x(pb: &PageBuilder, w: f32, f: &TableFloat, legacy: f32, mirror: 
     if f.h_align.is_none() { x - legacy } else { x }
 }
 
-/// Move `pb.y` below the floating objects in the way of something spanning `x0..x1` that
-/// starts there (a table in the text flow doesn't wrap around them).
-fn below_floats(ctx: &mut Ctx, pb: &mut PageBuilder, x0: f32, x1: f32) {
-    pb.y = below(&body_wraps(ctx, pb), pb.y, x0, x1);
+/// Move `pb.y` below the body's floating objects in the way of something spanning `x0..x1`
+/// that starts there (a table in the text flow doesn't wrap around them). A footer's floating
+/// table or frame reaching into the body wraps the lines it crosses (`footer_table_wraps`) but
+/// leaves a table in the text where it is: a CV's margin page number, a narrow table at the
+/// page's right edge 570 pt tall, sent the table its indent took over that edge to the next page,
+/// where Word keeps it beside the page number.
+fn below_floats(pb: &mut PageBuilder, x0: f32, x1: f32) {
+    pb.y = below(&pb.excl, pb.y, x0, x1);
 }
 
 /// `y`, moved below the wrap areas in `excl` in the way of something spanning `x0..x1` that

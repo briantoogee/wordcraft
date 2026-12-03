@@ -359,3 +359,43 @@ fn a_table_border_without_a_width_is_drawn_at_the_thinnest_line() {
     assert!(widths.len() >= 12, "rules drawn: {widths:?}");
     assert!(widths.iter().all(|w| (*w - 0.125).abs() < 1e-6), "{widths:?}");
 }
+
+/// A CV's margin page number: a footer table floating at the page's right edge, bottom-aligned
+/// and nearly as tall as the page. Body lines it crosses wrap around it, but a table in the text
+/// whose indent takes it over that edge stays where it is: Word keeps such a CV's table beside
+/// the page number, WordCraft sent it below the footer table, to the next page.
+#[test]
+fn a_table_in_the_text_stays_beside_a_footer_s_floating_table() {
+    crate::test_fonts();
+    let layout = |footer_table: bool| {
+        // Text down to below the footer table's top, then the table.
+        let mut d = Document::from_text(&vec!["Before the table"; 20].join("\n"));
+        let (page_w, margin_left) = (d.last_section.page_w, d.last_section.margin_left);
+        let mut body_table = Table::new(2, 2, 400.0);
+        body_table.props.indent = Some(page_w - margin_left - 400.0 - 20.0);
+        d.insert_block(StoryRef::Body, &Path::top(20), wordcraft_doc::Block::Table(body_table)).unwrap();
+        if footer_table {
+            let mut number = Table::new(2, 1, 40.0);
+            number.props.float = Some(TableFloat {
+                h_rel: Anchor::Page,
+                v_rel: Anchor::Page,
+                h_align: Some(FloatAlign::End),
+                v_align: Some(FloatAlign::End),
+                dist: [9.0, 0.0, 9.0, 0.0],
+                overlap: true,
+                ..Default::default()
+            });
+            number.rows[0].props.height = Some(560.0);
+            number.rows[0].props.height_rule = HeightRule::AtLeast;
+            let id = d.add_part(PartKind::Footer, vec![Arc::new(wordcraft_doc::Block::Table(number))]);
+            d.last_section.footers.default = Some(id);
+        }
+        lay(&d)
+    };
+    let top = |l: &DocLayout| l.caret(&Pos { story: StoryRef::Body, path: Path(vec![20, 0, 0, 0]), off: 0 }).unwrap();
+    let (plain, beside) = (layout(false), layout(true));
+    assert_eq!(beside.pages.len(), 1, "the table stays on the page");
+    let (a, b) = (top(&plain), top(&beside));
+    assert!(a.top > 792.0 - 600.0, "the table starts beside the footer table: {}", a.top);
+    assert!((a.top - b.top).abs() < 0.5 && b.page == a.page, "the table starts where it would without the footer table: {} vs {}", b.top, a.top);
+}
